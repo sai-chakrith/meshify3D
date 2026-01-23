@@ -1,0 +1,41 @@
+{
+  "efficientnet_2.5d": {
+    "Backbone": "EfficientNet-B4",
+    "Input": "2.5D (3 adjacent slices)",
+    "Input Size": "512x512x3",
+    "Pretrained": "ImageNet",
+    "Features": "1792 dimensions",
+    "Classifier": [
+      "Global Average Pooling",
+      "Dropout (0.3)",
+      "Dense 512 + ReLU",
+      "Dropout (0.2)",
+      "Dense 8 + Sigmoid (multi-label)"
+    ],
+    "Parameters": "~19.3M",
+    "FLOPs": "~4.2B"
+  },
+  "efficientnet_hybrid": {
+    "Backbone": "EfficientNet-B4",
+    "Input": "2.5D (3 adjacent slices)",
+    "Input Size": "512x512x3",
+    "Pretrained": "ImageNet",
+    "Features": "1792 dimensions",
+    "Attention": "Block Attention Module",
+    "Attention Details": [
+      "Channel Attention (Squeeze-Excitation)",
+      "Spatial Attention (7x7 conv)",
+      "Reduction ratio: 16",
+      "Attention applied at blocks 4, 5, 6"
+    ],
+    "Classifier": [
+      "Global Average Pooling",
+      "Dropout (0.3)",
+      "Dense 512 + ReLU",
+      "Dropout (0.2)",
+      "Dense 8 + Sigmoid (multi-label)"
+    ],
+    "Parameters": "~19.8M (+2.6% vs baseline)",
+    "FLOPs": "~4.4B (+4.8% vs baseline)"
+  }
+}

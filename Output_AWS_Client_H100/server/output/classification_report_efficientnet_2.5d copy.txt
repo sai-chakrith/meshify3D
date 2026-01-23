@@ -1,0 +1,99 @@
+EfficientNet-B4 2.5D
+======================================================================
+
+
+Patient Overall:
+  Accuracy: 0.9130, F1-Score: 0.9377
+              precision    recall  f1-score   support
+
+    Negative     0.8088    0.9085    0.8557       284
+    Positive     0.9618    0.9148    0.9377       716
+
+    accuracy                         0.9130      1000
+   macro avg     0.8853    0.9116    0.8967      1000
+weighted avg     0.9184    0.9130    0.9144      1000
+
+
+C1:
+  Accuracy: 0.8970, F1-Score: 0.5502
+              precision    recall  f1-score   support
+
+    Negative     0.9917    0.8968    0.9418       930
+    Positive     0.3962    0.9000    0.5502        70
+
+    accuracy                         0.8970      1000
+   macro avg     0.6940    0.8984    0.7460      1000
+weighted avg     0.9500    0.8970    0.9144      1000
+
+
+C2:
+  Accuracy: 0.9030, F1-Score: 0.7313
+              precision    recall  f1-score   support
+
+    Negative     0.9710    0.9124    0.9408       845
+    Positive     0.6408    0.8516    0.7313       155
+
+    accuracy                         0.9030      1000
+   macro avg     0.8059    0.8820    0.8361      1000
+weighted avg     0.9198    0.9030    0.9083      1000
+
+
+C3:
+  Accuracy: 0.9040, F1-Score: 0.6842
+              precision    recall  f1-score   support
+
+    Negative     0.9756    0.9132    0.9434       876
+    Positive     0.5778    0.8387    0.6842       124
+
+    accuracy                         0.9040      1000
+   macro avg     0.7767    0.8760    0.8138      1000
+weighted avg     0.9263    0.9040    0.9113      1000
+
+
+C4:
+  Accuracy: 0.9050, F1-Score: 0.6025
+              precision    recall  f1-score   support
+
+    Negative     0.9881    0.9074    0.9461       918
+    Positive     0.4586    0.8780    0.6025        82
+
+    accuracy                         0.9050      1000
+   macro avg     0.7234    0.8927    0.7743      1000
+weighted avg     0.9447    0.9050    0.9179      1000
+
+
+C5:
+  Accuracy: 0.8880, F1-Score: 0.6957
+              precision    recall  f1-score   support
+
+    Negative     0.9731    0.8931    0.9314       851
+    Positive     0.5845    0.8591    0.6957       149
+
+    accuracy                         0.8880      1000
+   macro avg     0.7788    0.8761    0.8135      1000
+weighted avg     0.9152    0.8880    0.8963      1000
+
+
+C6:
+  Accuracy: 0.8910, F1-Score: 0.7226
+              precision    recall  f1-score   support
+
+    Negative     0.9541    0.9112    0.9322       822
+    Positive     0.6605    0.7978    0.7226       178
+
+    accuracy                         0.8910      1000
+   macro avg     0.8073    0.8545    0.8274      1000
+weighted avg     0.9019    0.8910    0.8949      1000
+
+
+C7:
+  Accuracy: 0.8710, F1-Score: 0.7238
+              precision    recall  f1-score   support
+
+    Negative     0.9423    0.8909    0.9159       788
+    Positive     0.6627    0.7972    0.7238       212
+
+    accuracy                         0.8710      1000
+   macro avg     0.8025    0.8440    0.8198      1000
+weighted avg     0.8830    0.8710    0.8751      1000
+

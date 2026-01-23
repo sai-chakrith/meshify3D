@@ -1,0 +1,28 @@
+{
+  "Geometric": [
+    "Random rotation: \u00b115\u00b0",
+    "Random translation: \u00b110%",
+    "Random scaling: 0.9-1.1x",
+    "Horizontal flip: 50%"
+  ],
+  "Intensity": [
+    "HU windowing variations",
+    "Contrast adjustment: \u00b120%",
+    "Brightness adjustment: \u00b115%",
+    "Gaussian noise: \u03c3=0.01"
+  ],
+  "3D/2.5D Specific": [
+    "Slice-wise augmentation",
+    "Inter-slice interpolation",
+    "Z-axis jittering: \u00b11-2 slices"
+  ],
+  "Class Balancing": [
+    "C1: 10x augmentation (rarest)",
+    "C2: 6x augmentation",
+    "C3: 8x augmentation",
+    "C4: 10x augmentation",
+    "C5: 7x augmentation",
+    "C6: 7x augmentation",
+    "C7: 7x augmentation (most common)"
+  ]
+}

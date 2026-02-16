@@ -1,0 +1,255 @@
+# ============================================================
+# Gaussian Splatting Training Configuration
+# Gaussian Splatting Cervical Spine CT Pipeline
+# ============================================================
+
+# Model Settings
+model:
+  # Initial number of Gaussians
+  init_num_gaussians: 100000
+  
+  # Spherical harmonics degree for view-dependent color
+  sh_degree: 3
+  
+  # Initial opacity value
+  init_opacity: 0.1
+  
+  # Initial scale (relative to point cloud extent)
+  init_scale: 0.001
+  
+  # Background color (RGB)
+  background_color: [0.0, 0.0, 0.0]
+
+# Point Cloud Initialization
+point_cloud:
+  # Source: mesh_sampling, random, structure_from_motion
+  source: mesh_sampling
+  
+  # Mesh sampling settings
+  mesh_sampling:
+    # Number of points to sample
+    num_points: 100000
+    # Sampling method: uniform, poisson_disk, weighted
+    method: weighted
+    # Weight by curvature (more points at detailed regions)
+    curvature_weight: true
+    # Additional points near fracture regions
+    fracture_density_multiplier: 3.0
+  
+  # Random initialization settings
+  random:
+    # Bounding box scale
+    bbox_scale: 1.1
+    # Point distribution: uniform, gaussian
+    distribution: uniform
+  
+  # Feature extraction
+  features:
+    # Include surface normals
+    normals: true
+    # Include CT intensity values
+    ct_intensity: true
+    # Include curvature
+    curvature: true
+    # Include vertebra labels
+    vertebra_labels: true
+
+# Synthetic View Generation
+synthetic_views:
+  # Number of training views to generate
+  num_views: 100
+  
+  # Camera placement strategy
+  camera_placement:
+    # Method: sphere, hemisphere, custom_trajectory
+    method: sphere
+    # Camera distance from center (relative to object extent)
+    distance_scale: 2.5
+    # Elevation range (degrees)
+    elevation_range: [-60, 60]
+    # Azimuth range (degrees)
+    azimuth_range: [0, 360]
+  
+  # Rendering settings
+  rendering:
+    # Image resolution
+    width: 800
+    height: 800
+    # Field of view (degrees)
+    fov: 60
+    # Near/far clipping planes
+    near: 0.1
+    far: 100.0
+    # Lighting
+    lighting:
+      ambient: 0.3
+      diffuse: 0.7
+      specular: 0.2
+    # Anti-aliasing samples
+    aa_samples: 4
+  
+  # Include depth maps
+  generate_depth: true
+  
+  # Include normal maps
+  generate_normals: true
+
+# Training Settings
+training:
+  # Total training iterations
+  iterations: 30000
+  
+  # Learning rates
+  learning_rate:
+    position: 0.00016
+    feature: 0.0025
+    opacity: 0.05
+    scaling: 0.005
+    rotation: 0.001
+    # Learning rate decay
+    decay:
+      enabled: true
+      final_lr_ratio: 0.01
+      decay_start: 15000
+  
+  # Optimizer settings
+  optimizer:
+    type: adam
+    betas: [0.9, 0.999]
+    eps: 1.0e-15
+    # Use sparse gradient computation
+    sparse_grad: true
+  
+  # Batch settings
+  batch_size: 1
+  
+  # Densification (adding Gaussians)
+  densification:
+    enabled: true
+    # Start/end iterations
+    start_iter: 500
+    end_iter: 15000
+    # Densification interval
+    interval: 100
+    # Gradient threshold for splitting/cloning
+    grad_threshold: 0.0002
+    # Minimum opacity before pruning
+    min_opacity: 0.005
+    # Screen size threshold for splitting
+    screen_size_threshold: 20
+    # Maximum number of Gaussians
+    max_gaussians: 500000
+  
+  # Pruning (removing Gaussians)
+  pruning:
+    enabled: true
+    # Prune transparent Gaussians
+    opacity_threshold: 0.005
+    # Prune Gaussians that are too large
+    max_screen_size: 100
+    # Pruning interval
+    interval: 100
+
+# Loss Functions
+loss:
+  # L1 photometric loss
+  l1:
+    weight: 0.8
+  
+  # SSIM loss
+  ssim:
+    weight: 0.2
+    window_size: 11
+  
+  # Depth consistency loss
+  depth:
+    weight: 0.1
+    enabled: true
+  
+  # Normal consistency loss
+  normal:
+    weight: 0.05
+    enabled: true
+  
+  # Opacity regularization
+  opacity_reg:
+    weight: 0.01
+    target: sparse  # sparse or dense
+  
+  # Scale regularization
+  scale_reg:
+    weight: 0.01
+    max_scale: 0.1
+
+# Medical-Specific Settings
+medical:
+  # CT intensity-based coloring
+  ct_coloring:
+    enabled: true
+    # Colormap for HU values
+    colormap: bone
+    # HU range for colormap
+    hu_range: [-500, 1300]
+  
+  # Fracture-aware optimization
+  fracture_aware:
+    enabled: true
+    # Higher density near fractures
+    fracture_density_weight: 2.0
+    # Higher opacity for fractured regions
+    fracture_opacity_boost: 1.5
+    # Fracture region highlighting
+    highlight_color: [1.0, 0.3, 0.3]
+  
+  # Anatomical constraints
+  anatomical:
+    # Preserve bone structure details
+    preserve_details: true
+    # Minimum feature size to preserve (mm)
+    min_feature_size: 1.0
+
+# Checkpointing
+checkpointing:
+  # Save interval
+  save_interval: 5000
+  # Keep last N checkpoints
+  keep_last_n: 3
+  # Save best model
+  save_best: true
+  # Best model metric
+  best_metric: psnr
+
+# Logging
+logging:
+  # Log interval
+  log_interval: 100
+  # Tensorboard logging
+  tensorboard: true
+  # Wandb logging
+  wandb: false
+  # Log images
+  log_images: true
+  log_images_interval: 1000
+
+# Evaluation
+evaluation:
+  # Evaluation interval
+  eval_interval: 5000
+  # Metrics to compute
+  metrics:
+    - psnr
+    - ssim
+    - lpips
+  # Number of evaluation views
+  num_eval_views: 10
+
+# Hardware
+hardware:
+  # Device: cuda, cpu, auto
+  device: auto
+  # GPU ID (for multi-GPU systems)
+  gpu_id: 0
+  # Mixed precision training
+  mixed_precision: true
+  # Gradient checkpointing (for memory efficiency)
+  gradient_checkpointing: false

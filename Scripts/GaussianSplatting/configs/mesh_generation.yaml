@@ -1,0 +1,181 @@
+# ============================================================
+# Mesh Generation Configuration
+# Gaussian Splatting Cervical Spine CT Pipeline
+# ============================================================
+
+# Marching Cubes Settings
+marching_cubes:
+  # Algorithm implementation
+  # Options: lewiner, lorensen (lewiner is faster and topologically correct)
+  method: lewiner
+  
+  # Isosurface level for binary masks
+  level: 0.5
+  
+  # Step size (1 = full resolution, 2 = half, etc.)
+  step_size: 1
+  
+  # Allow degenerate triangles (zero-area)
+  allow_degenerate: false
+  
+  # Gradient direction for normals
+  gradient_direction: descent
+  
+  # Use mask to limit extraction region
+  use_mask: true
+
+# Pre-processing (before mesh generation)
+preprocessing:
+  # Gaussian smoothing of volume before MC
+  gaussian_smooth:
+    enabled: true
+    sigma: 0.5
+  
+  # Binary threshold for segmentation mask
+  threshold:
+    enabled: true
+    value: 0.5
+  
+  # Morphological operations
+  morphology:
+    # Closing to fill small holes
+    closing:
+      enabled: true
+      iterations: 1
+    # Opening to remove noise
+    opening:
+      enabled: false
+      iterations: 1
+
+# Mesh Processing
+mesh_processing:
+  # Mesh smoothing
+  smoothing:
+    enabled: true
+    # Method: laplacian, taubin, humphrey
+    method: taubin
+    # Number of iterations
+    iterations: 10
+    # Smoothing parameters
+    lambda_factor: 0.5  # For Laplacian
+    mu_factor: -0.53    # For Taubin (should be negative)
+    # Preserve features (edges, corners)
+    preserve_features: true
+    feature_angle: 30.0  # degrees
+  
+  # Mesh decimation (simplification)
+  decimation:
+    enabled: true
+    # Target reduction ratio (0.5 = reduce to 50% of triangles)
+    target_reduction: 0.5
+    # Minimum number of triangles to keep
+    min_triangles: 10000
+    # Method: quadric, cluster, vertex_clustering
+    method: quadric
+    # Preserve topology
+    preserve_topology: true
+    # Preserve boundaries
+    preserve_boundary: true
+  
+  # Remove small disconnected components
+  remove_small_components:
+    enabled: true
+    # Minimum volume threshold (mm³)
+    min_volume: 50
+    # Minimum triangle count
+    min_triangles: 100
+  
+  # Fill holes in mesh
+  hole_filling:
+    enabled: true
+    # Maximum hole size to fill (edge count)
+    max_hole_size: 100
+  
+  # Ensure watertight mesh
+  watertight:
+    enabled: true
+    # Method: voxelize, poisson
+    method: voxelize
+    # Resolution for voxelization
+    resolution: 128
+
+# Normal Computation
+normals:
+  # Recompute vertex normals after processing
+  recompute: true
+  # Method: area_weighted, angle_weighted
+  method: angle_weighted
+  # Ensure consistent normal orientation
+  orient_consistent: true
+  # Flip normals to point outward
+  flip_outward: true
+
+# Mesh Quality Metrics
+quality_metrics:
+  # Compute quality metrics
+  enabled: true
+  # Metrics to compute
+  metrics:
+    - triangle_aspect_ratio
+    - edge_length_distribution
+    - surface_area
+    - volume
+    - watertight_check
+    - manifold_check
+    - genus
+
+# Per-Vertebra Processing
+per_vertebra:
+  # Process each vertebra separately
+  enabled: true
+  # Generate individual mesh files
+  save_individual: true
+  # Generate combined spine mesh
+  save_combined: true
+  # Add vertebra labels as mesh property
+  add_labels: true
+  # Color coding for vertebrae
+  color_coding:
+    enabled: true
+    # Colormap: rainbow, viridis, bone, custom
+    colormap: rainbow
+
+# Fracture Highlighting
+fracture_highlighting:
+  # Highlight fracture regions on mesh
+  enabled: true
+  # Method: color, displacement, texture
+  method: color
+  # Fracture color (RGB normalized)
+  fracture_color: [1.0, 0.0, 0.0]  # Red
+  # High-risk color
+  high_risk_color: [1.0, 0.5, 0.0]  # Orange
+  # Normal color
+  normal_color: [0.9, 0.9, 0.9]  # Light gray
+  # Blend factor for fracture regions
+  blend_factor: 0.7
+
+# Output Settings
+output:
+  # Output format: ply, obj, stl, vtk
+  formats: [ply, obj]
+  # Include vertex colors
+  include_colors: true
+  # Include vertex normals
+  include_normals: true
+  # Include texture coordinates
+  include_uvs: false
+  # Binary or ASCII format
+  binary: true
+  # Compression (for supported formats)
+  compress: true
+
+# Coordinate System
+coordinates:
+  # Transform to specific coordinate system
+  # Options: original, ras, lps, centered
+  system: centered
+  # Apply scaling
+  scale: 1.0
+  # Center mesh at origin
+  center: true

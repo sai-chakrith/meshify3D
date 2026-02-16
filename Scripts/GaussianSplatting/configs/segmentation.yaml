@@ -1,0 +1,134 @@
+# ============================================================
+# Segmentation Configuration
+# Gaussian Splatting Cervical Spine CT Pipeline
+# ============================================================
+
+# Segmentation Method
+method: totalsegmentator  # Options: totalsegmentator, nnunet, monai
+
+# TotalSegmentator Settings
+totalsegmentator:
+  # Use fast mode (lower resolution, faster inference)
+  fast: false
+  # Specific task for spine segmentation
+  task: total  # Options: total, vertebrae_body, spine
+  # Device: cuda, cpu, auto
+  device: auto
+  # Enable multi-label output
+  multilabel: true
+  # Specific structures to extract
+  structures:
+    - vertebrae_C1
+    - vertebrae_C2
+    - vertebrae_C3
+    - vertebrae_C4
+    - vertebrae_C5
+    - vertebrae_C6
+    - vertebrae_C7
+    - spinal_cord
+
+# nnU-Net Settings (if using custom trained model)
+nnunet:
+  # Path to trained model
+  model_path: null
+  # Model fold to use (-1 for ensemble)
+  fold: -1
+  # Enable test time augmentation
+  tta: true
+  # Step size for sliding window
+  step_size: 0.5
+  # Device
+  device: auto
+
+# MONAI Settings (if using MONAI models)
+monai:
+  # Model name from MONAI Model Zoo
+  model_name: spine_ct_segmentation
+  # Bundle path (if using local bundle)
+  bundle_path: null
+  # Device
+  device: auto
+  # Sliding window inference settings
+  sliding_window:
+    roi_size: [128, 128, 128]
+    overlap: 0.5
+    mode: gaussian
+
+# Postprocessing
+postprocessing:
+  # Enable postprocessing
+  enabled: true
+  
+  # Connected component analysis
+  connected_components:
+    enabled: true
+    # Keep only largest N components per label
+    keep_largest_n: 1
+    # Minimum volume threshold (voxels)
+    min_volume: 100
+  
+  # Hole filling
+  hole_filling:
+    enabled: true
+    # Maximum hole size to fill (voxels)
+    max_hole_size: 1000
+    # Apply in 2D (slice-wise) or 3D
+    mode: 3d
+  
+  # Binary morphological operations
+  morphology:
+    enabled: true
+    # Opening to remove small protrusions
+    opening_radius: 1
+    # Closing to fill small gaps
+    closing_radius: 1
+  
+  # Smooth segmentation boundaries
+  smoothing:
+    enabled: true
+    # Gaussian sigma for smoothing
+    sigma: 0.5
+
+# Vertebrae Labeling
+vertebrae_labeling:
+  # Enable automatic vertebrae labeling
+  enabled: true
+  # Method: centroid_ordering, template_matching
+  method: centroid_ordering
+  # Expected number of cervical vertebrae
+  expected_count: 7
+  # Label ordering: superior_to_inferior, inferior_to_superior
+  ordering: superior_to_inferior
+
+# Quality Assurance
+quality_assurance:
+  # Check segmentation coverage
+  check_coverage: true
+  # Minimum expected coverage ratio
+  min_coverage: 0.01
+  # Check for anatomical consistency
+  check_anatomy: true
+  # Flag potential errors
+  flag_errors: true
+
+# Output Settings
+output:
+  # Save individual vertebrae masks
+  save_individual: true
+  # Save combined mask
+  save_combined: true
+  # Output format: nifti, numpy
+  format: nifti
+  # Use compression
+  compress: true
+  # Include metadata
+  include_metadata: true
+
+# GPU Memory Management
+memory:
+  # Maximum GPU memory usage (GB)
+  max_gpu_memory: 8
+  # Enable memory-efficient mode
+  memory_efficient: true
+  # Clear cache after inference
+  clear_cache: true

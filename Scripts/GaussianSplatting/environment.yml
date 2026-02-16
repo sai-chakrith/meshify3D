@@ -1,0 +1,84 @@
+# Conda environment for Gaussian Splatting Cervical Spine CT Pipeline
+# Usage: conda env create -f environment.yml
+# Activate: conda activate gsplat-spine
+
+name: gsplat-spine
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+  - defaults
+
+dependencies:
+  # Python version
+  - python=3.10
+  
+  # CUDA support
+  - cudatoolkit=11.8
+  - cudnn=8.6
+  
+  # Core scientific
+  - numpy>=1.21
+  - scipy>=1.7
+  - pandas>=1.3
+  - scikit-learn>=1.0
+  
+  # Image processing
+  - scikit-image>=0.19
+  
+  # Visualization
+  - matplotlib>=3.5
+  - plotly>=5.10
+  
+  # Jupyter
+  - jupyter
+  - jupyterlab>=3.0
+  - ipywidgets>=8.0
+  
+  # Development
+  - pytest>=7.0
+  - black
+  - isort
+  
+  # Utilities
+  - tqdm>=4.64
+  - pyyaml>=6.0
+  - click>=8.0
+  
+  # Pip dependencies
+  - pip
+  - pip:
+    # PyTorch with CUDA
+    - torch>=2.0.0
+    - torchvision>=0.15.0
+    
+    # Medical imaging
+    - pydicom>=2.3.0
+    - nibabel>=4.0.0
+    - dicom2nifti>=2.4.0
+    - SimpleITK>=2.2.0
+    - connected-components-3d>=3.10.0
+    - monai>=1.2.0
+    - TotalSegmentator>=2.0.0
+    
+    # Mesh processing
+    - trimesh>=3.21.0
+    - open3d>=0.17.0
+    - pyvista>=0.38.0
+    - PyMCubes>=0.1.4
+    
+    # Gaussian splatting
+    - gsplat>=1.0.0
+    - plyfile>=0.8.1
+    - einops>=0.6.0
+    
+    # Visualization
+    - vedo>=2023.4.0
+    - pyglet>=2.0.0
+    - imageio>=2.25.0
+    - imageio-ffmpeg>=0.4.0
+    
+    # Configuration
+    - hydra-core>=1.3.0
+    - rich>=12.0.0
+    - colorama>=0.4.0

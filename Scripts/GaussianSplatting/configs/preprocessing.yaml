@@ -1,0 +1,114 @@
+# ============================================================
+# Preprocessing Configuration
+# Gaussian Splatting Cervical Spine CT Pipeline
+# ============================================================
+
+# DICOM Processing Settings
+dicom:
+  # Whether to validate DICOM files before processing
+  validate: true
+  # Handle multi-frame DICOM
+  allow_multiframe: true
+  # Force read even if missing metadata
+  force_read: false
+
+# NIfTI Conversion Settings
+nifti:
+  # Output dtype for NIfTI files
+  dtype: float32
+  # Compress output files
+  compress: true
+  # Reorient to standard orientation (RAS+)
+  reorient: true
+  # Standard orientation
+  orientation: RAS
+
+# Resampling Settings
+resampling:
+  # Enable isotropic resampling
+  enabled: true
+  # Target voxel spacing in mm (isotropic)
+  target_spacing: [1.0, 1.0, 1.0]
+  # Interpolation order (0: nearest, 1: linear, 3: cubic)
+  interpolation_order: 1
+  # Anti-aliasing for downsampling
+  anti_aliasing: true
+  # Padding value for regions outside volume
+  padding_value: -1000  # Air HU value
+
+# Hounsfield Unit (HU) Windowing
+hu_windowing:
+  # Bone window (for vertebrae visualization)
+  bone:
+    window_width: 1800
+    window_level: 400
+    # Calculated: min = L - W/2 = -500, max = L + W/2 = 1300
+  
+  # Soft tissue window (for soft tissue context)
+  soft_tissue:
+    window_width: 350
+    window_level: 50
+    # Calculated: min = -125, max = 225
+  
+  # Custom spine window
+  spine:
+    window_width: 2000
+    window_level: 300
+  
+  # Default window to use
+  default_window: bone
+
+# Intensity Normalization
+normalization:
+  # Method: minmax, zscore, percentile
+  method: minmax
+  # Output range for minmax normalization
+  output_range: [0.0, 1.0]
+  # Clip outliers before normalization
+  clip_outliers: true
+  # Percentile values for clipping
+  clip_percentiles: [0.5, 99.5]
+
+# Region of Interest (ROI) Cropping
+roi_cropping:
+  # Enable automatic cervical spine ROI detection
+  enabled: true
+  # Target region: cervical, thoracic, lumbar, full_spine
+  target_region: cervical
+  # Margin around detected region (mm)
+  margin_mm: 20
+  # Fallback to center crop if detection fails
+  fallback_center_crop: true
+  # Fallback crop size (in mm)
+  fallback_size_mm: [200, 200, 250]
+
+# Quality Control
+quality_control:
+  # Check for corrupt/incomplete scans
+  check_completeness: true
+  # Minimum number of slices required
+  min_slices: 50
+  # Check for consistent slice spacing
+  check_spacing_consistency: true
+  # Maximum allowed spacing variation
+  max_spacing_variation: 0.1
+  # Check for proper HU range
+  check_hu_range: true
+  # Expected HU range
+  expected_hu_range: [-1024, 3071]
+
+# Parallel Processing
+parallel:
+  # Number of workers for parallel processing
+  num_workers: 4
+  # Use multiprocessing for DICOM loading
+  use_multiprocessing: true
+
+# Logging
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR
+  level: INFO
+  # Save preprocessing statistics
+  save_stats: true
+  # Stats output file
+  stats_file: preprocessing_stats.json

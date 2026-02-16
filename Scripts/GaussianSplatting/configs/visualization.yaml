@@ -1,0 +1,293 @@
+# ============================================================
+# Visualization Configuration
+# Gaussian Splatting Cervical Spine CT Pipeline
+# ============================================================
+
+# General Display Settings
+display:
+  # Window size
+  width: 1920
+  height: 1080
+  # Background color (RGB normalized)
+  background_color: [0.1, 0.1, 0.15]
+  # Enable anti-aliasing
+  anti_aliasing: true
+  # Anti-aliasing samples
+  aa_samples: 4
+  # Frame rate target
+  target_fps: 60
+
+# Camera Settings
+camera:
+  # Initial position (relative to object center)
+  initial_position: [0, 0, 3]
+  # Look-at point
+  look_at: [0, 0, 0]
+  # Up vector
+  up_vector: [0, 1, 0]
+  # Field of view (degrees)
+  fov: 45
+  # Near/far clipping planes
+  near: 0.01
+  far: 1000
+  # Camera controls
+  controls:
+    # Rotation speed
+    rotation_speed: 0.5
+    # Zoom speed
+    zoom_speed: 0.1
+    # Pan speed
+    pan_speed: 0.3
+    # Enable inertia
+    inertia: true
+    inertia_decay: 0.95
+
+# Rendering Modes
+rendering:
+  # Default mode: gaussian_splat, mesh, volume, point_cloud
+  default_mode: gaussian_splat
+  
+  # Gaussian splatting settings
+  gaussian_splat:
+    # Render scale (for performance)
+    scale: 1.0
+    # Maximum Gaussians to render
+    max_gaussians: 1000000
+    # Sort Gaussians by depth
+    depth_sort: true
+    # Enable opacity culling
+    opacity_culling: true
+    opacity_threshold: 0.01
+  
+  # Mesh rendering settings
+  mesh:
+    # Shading mode: flat, smooth, wireframe
+    shading: smooth
+    # Show edges
+    show_edges: false
+    edge_color: [0.2, 0.2, 0.2]
+    # Enable PBR
+    pbr: false
+    # Metalness (for PBR)
+    metalness: 0.1
+    # Roughness (for PBR)
+    roughness: 0.5
+  
+  # Volume rendering settings
+  volume:
+    # Transfer function: bone, soft_tissue, custom
+    transfer_function: bone
+    # Opacity scale
+    opacity_scale: 1.0
+    # Enable gradient shading
+    gradient_shading: true
+    # Sample rate
+    sample_rate: 1.0
+  
+  # Point cloud settings
+  point_cloud:
+    # Point size
+    point_size: 2.0
+    # Point shape: circle, square
+    point_shape: circle
+
+# Color Mapping
+color_mapping:
+  # Vertebrae color scheme
+  vertebrae:
+    # Use distinct colors per vertebra
+    distinct_colors: true
+    # Colormap: rainbow, viridis, tab10, custom
+    colormap: rainbow
+    # Custom colors (if colormap is custom)
+    custom_colors:
+      C1: [0.12, 0.47, 0.71]  # Blue
+      C2: [0.20, 0.63, 0.17]  # Green
+      C3: [0.89, 0.10, 0.11]  # Red
+      C4: [0.99, 0.50, 0.05]  # Orange
+      C5: [0.58, 0.40, 0.74]  # Purple
+      C6: [0.55, 0.34, 0.29]  # Brown
+      C7: [0.89, 0.47, 0.76]  # Pink
+  
+  # Fracture highlighting
+  fracture:
+    # Enable fracture visualization
+    enabled: true
+    # Fracture color (RGB normalized)
+    color: [1.0, 0.2, 0.2]
+    # High probability threshold
+    high_threshold: 0.7
+    # High probability color
+    high_color: [1.0, 0.0, 0.0]
+    # Medium probability threshold
+    medium_threshold: 0.3
+    # Medium probability color
+    medium_color: [1.0, 0.6, 0.0]
+    # Pulsing animation for fractures
+    pulse_animation: true
+    pulse_speed: 1.0
+  
+  # CT intensity mapping
+  ct_intensity:
+    # Colormap for HU values
+    colormap: bone
+    # HU range
+    min_hu: -500
+    max_hu: 1300
+    # Opacity mapping
+    opacity_curve: sigmoid
+
+# Lighting
+lighting:
+  # Ambient light
+  ambient:
+    color: [1.0, 1.0, 1.0]
+    intensity: 0.3
+  
+  # Key light
+  key_light:
+    enabled: true
+    color: [1.0, 1.0, 0.95]
+    intensity: 0.8
+    position: [2, 3, 2]
+    cast_shadows: true
+  
+  # Fill light
+  fill_light:
+    enabled: true
+    color: [0.8, 0.85, 1.0]
+    intensity: 0.3
+    position: [-2, 1, 1]
+    cast_shadows: false
+  
+  # Rim light
+  rim_light:
+    enabled: true
+    color: [1.0, 1.0, 1.0]
+    intensity: 0.5
+    position: [0, -1, -2]
+    cast_shadows: false
+
+# Multi-View Display
+multi_view:
+  # Enable multi-view mode
+  enabled: true
+  # Layout: 2x2, 3x1, 1x3, custom
+  layout: 2x2
+  # Views to display
+  views:
+    - type: 3d
+      name: "3D View"
+    - type: axial
+      name: "Axial"
+    - type: sagittal
+      name: "Sagittal"
+    - type: coronal
+      name: "Coronal"
+  # Linked views (synchronized camera/cursor)
+  linked: true
+
+# Annotations & Overlays
+annotations:
+  # Show vertebrae labels
+  vertebrae_labels:
+    enabled: true
+    font_size: 14
+    color: [1.0, 1.0, 1.0]
+    background: true
+    background_color: [0.0, 0.0, 0.0, 0.7]
+  
+  # Show fracture annotations
+  fracture_labels:
+    enabled: true
+    font_size: 12
+    color: [1.0, 0.3, 0.3]
+  
+  # Show measurement tools
+  measurements:
+    enabled: true
+    # Available tools
+    tools:
+      - distance
+      - angle
+      - area
+    # Measurement color
+    color: [0.0, 1.0, 0.0]
+    font_size: 12
+  
+  # Coordinate axes
+  axes:
+    enabled: true
+    size: 0.1
+    position: bottom_left
+
+# Animation
+animation:
+  # Enable orbit animation
+  orbit:
+    enabled: false
+    speed: 10  # degrees per second
+    axis: [0, 1, 0]
+  
+  # Slice animation (for volume)
+  slice:
+    enabled: false
+    speed: 20  # slices per second
+    direction: axial  # axial, sagittal, coronal
+  
+  # Recording settings
+  recording:
+    format: mp4
+    fps: 30
+    quality: high
+    # Include audio (for narration)
+    audio: false
+
+# Export Settings
+export:
+  # Screenshot settings
+  screenshot:
+    format: png
+    dpi: 300
+    transparent_background: false
+  
+  # Video export
+  video:
+    format: mp4
+    fps: 30
+    codec: h264
+    bitrate: 8000000
+  
+  # 3D model export
+  model_3d:
+    formats: [ply, obj, glb]
+    include_colors: true
+    include_normals: true
+
+# UI Settings
+ui:
+  # Show control panel
+  show_controls: true
+  # Control panel position: left, right
+  controls_position: right
+  # Show statistics (FPS, memory, etc.)
+  show_stats: true
+  # Dark mode
+  dark_mode: true
+  # Keyboard shortcuts
+  shortcuts:
+    toggle_fractures: f
+    toggle_labels: l
+    reset_camera: r
+    screenshot: s
+    toggle_mode: m
+    toggle_multiview: v
+
+# Accessibility
+accessibility:
+  # High contrast mode
+  high_contrast: false
+  # Color blind friendly palette
+  colorblind_friendly: false
+  # Colorblind mode: deuteranopia, protanopia, tritanopia
+  colorblind_mode: deuteranopia

@@ -1,5 +1,11 @@
 python-dotenv
-google-generativeai
+google-generativeai>=0.4.0
 ollama
 thefuzz
 python-Levenshtein
+
+# Vision + Mesh rendering
+trimesh>=3.21.0
+nibabel>=4.0.0
+matplotlib>=3.5.0
+numpy>=1.21.0

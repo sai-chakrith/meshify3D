@@ -1,0 +1,121 @@
+# ============================================================
+# meshify3D Local Development — Docker Compose
+# ============================================================
+#
+# Services:
+#   functions  — Azure Functions app (CPU, port 7071)
+#   nerf       — NeRF training & inference server (GPU, port 8765)
+#   azurite    — Local Azure Storage emulator (port 10000-10002)
+#
+# Usage:
+#   docker compose up -d            # start all services
+#   docker compose up functions     # start only Azure Functions
+#   docker compose up nerf          # start only NeRF (needs GPU)
+#   docker compose logs -f nerf     # follow NeRF logs
+#   docker compose down             # stop everything
+#
+# GPU training:
+#   docker compose run nerf python -m nerf train --mesh /data/meshes/spine.ply --output /data/nerf_output
+#
+# ============================================================
+
+services:
+  # ─────────────────────────────────────────────────────────
+  # Azure Functions — REST API (CPU only)
+  # ─────────────────────────────────────────────────────────
+  functions:
+    build:
+      context: ..
+      dockerfile: local/Dockerfile.functions
+    container_name: meshify-functions
+    ports:
+      - "7071:80"
+    environment:
+      - AzureWebJobsStorage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      - FUNCTIONS_WORKER_RUNTIME=python
+      - AzureWebJobsFeatureFlags=EnableWorkerIndexing
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - NERF_SERVER_URL=http://nerf:8765
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - LLM_MODEL=${LLM_MODEL:-gemini-1.5-pro}
+    volumes:
+      - ../function_app.py:/home/site/wwwroot/function_app.py
+      - ../host.json:/home/site/wwwroot/host.json
+      - ../static:/home/site/wwwroot/static
+      - ../Scripts:/home/site/wwwroot/Scripts
+      - shared-data:/data
+    depends_on:
+      - azurite
+    networks:
+      - meshify-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─────────────────────────────────────────────────────────
+  # NeRF — GPU Training & Inference Server (RTX 4060 8GB)
+  # ─────────────────────────────────────────────────────────
+  nerf:
+    build:
+      context: ..
+      dockerfile: local/Dockerfile.nerf
+    container_name: meshify-nerf
+    ports:
+      - "8765:8765"
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+    volumes:
+      - ../nerf:/app/nerf
+      - ../Scripts/GaussianSplatting:/app/gsplat
+      - shared-data:/data
+      - nerf-cache:/root/.cache
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - meshify-net
+    restart: unless-stopped
+    # Default command: start inference server
+    command: python -m nerf serve --port 8765
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8765/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─────────────────────────────────────────────────────────
+  # Azurite — Local Azure Storage Emulator
+  # ─────────────────────────────────────────────────────────
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: meshify-azurite
+    ports:
+      - "10000:10000"   # Blob
+      - "10001:10001"   # Queue
+      - "10002:10002"   # Table
+    volumes:
+      - azurite-data:/data
+    command: "azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 -l /data"
+    networks:
+      - meshify-net
+    restart: unless-stopped
+
+volumes:
+  shared-data:
+    driver: local
+  nerf-cache:
+    driver: local
+  azurite-data:
+    driver: local
+
+networks:
+  meshify-net:
+    driver: bridge

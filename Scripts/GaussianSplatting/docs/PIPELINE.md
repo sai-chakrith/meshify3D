@@ -43,18 +43,28 @@ DICOM → NIfTI → Preprocessed → Segmented → Mesh → Point Cloud → Gaus
 ### Purpose
 Convert DICOM series to NIfTI format for standardized processing.
 
-### Module: `src.preprocessing.dicom_loader`
+### Module: `src.preprocessing.dicom_loader` / `src.preprocessing.dicom_to_nifti`
 
 ```python
-from src.preprocessing import DICOMLoader, DICOMToNIfTIConverter
+from src.preprocessing import DICOMLoader
+from src.preprocessing.dicom_to_nifti import DICOMToNIfTIConverter, NIfTIInfo
 
 # Load DICOM series
 loader = DICOMLoader()
 volume, metadata = loader.load_series("/path/to/dicom")
 
 # Convert to NIfTI
-converter = DICOMToNIfTIConverter(output_dir="./nifti")
-nifti_path = converter.convert_directory("/path/to/dicom")
+converter = DICOMToNIfTIConverter(
+    output_dtype="float32",
+    compress=True,
+    reorient=True,
+    target_orientation="RAS"
+)
+result: NIfTIInfo = converter.convert(
+    dicom_dir="/path/to/dicom",
+    output_path="./nifti/volume.nii.gz"
+)
+print(result.shape, result.voxel_spacing)
 ```
 
 ### Metadata Extracted
@@ -94,15 +104,15 @@ Prepare CT volumes for segmentation with optimal contrast and resolution.
 Hounsfield Unit (HU) windowing enhances specific tissue types:
 
 ```python
-from src.preprocessing import HUWindowing, HUWindowPreset
+from src.preprocessing.hu_windowing import HUWindowing, WindowPreset
 
-windowing = HUWindowing()
-
-# Apply bone window
-volume = windowing.apply_preset(volume, HUWindowPreset.BONE)
+# Apply bone window (default)
+windowing = HUWindowing(window=WindowPreset.BONE)
+volume = windowing.apply(volume)
 
 # Custom window
-volume = windowing.apply_window(volume, center=400, width=1800)
+windowing = HUWindowing(window_width=1800, window_level=400)
+volume = windowing.apply(volume)
 ```
 
 ### Presets
@@ -122,10 +132,14 @@ from src.preprocessing import VolumeResampler
 
 resampler = VolumeResampler(
     target_spacing=(1.0, 1.0, 1.0),  # 1mm isotropic
-    order=3  # Cubic spline interpolation
+    interpolation_order=3             # Cubic spline
 )
 
-volume, new_affine = resampler.resample(volume, affine)
+volume, new_spacing, new_affine = resampler.resample(
+    volume,
+    current_spacing=(0.5, 0.5, 1.5),  # Current voxel spacing
+    affine=affine
+)
 ```
 
 ### Intensity Normalization
@@ -134,7 +148,11 @@ volume, new_affine = resampler.resample(volume, affine)
 from src.preprocessing import IntensityNormalizer
 
 normalizer = IntensityNormalizer(method="minmax")
-volume = normalizer.normalize(volume)  # [0, 1] range
+volume = normalizer.fit_transform(volume)  # [0, 1] range
+
+# Or fit and transform separately
+normalizer.fit(volume)
+volume = normalizer.transform(volume)
 ```
 
 ---
@@ -152,31 +170,33 @@ Segment individual cervical vertebrae (C1-C7) using deep learning.
 from src.segmentation import VertebraeSegmentor
 
 segmentor = VertebraeSegmentor(
-    task="vertebrae_body",  # Specialized vertebrae model
-    device="gpu"
+    method="totalsegmentator",
+    fast=False,
+    device="auto"
 )
 
-results = segmentor.segment_file(
-    "/path/to/volume.nii.gz",
+result = segmentor.segment(
+    input_path="/path/to/volume.nii.gz",
     output_dir="./segmentation"
 )
 
-# Access individual vertebrae
-for vertebra, mask_path in results['vertebrae'].items():
-    print(f"{vertebra}: {mask_path}")
+# result is a SegmentationResult dataclass
+print(result.vertebrae_masks.keys())  # dict of name → ndarray
+cervical_mask = result.get_cervical_mask()  # combined C1-C7
+result.save("./segmentation")  # saves NIfTI files
 ```
 
 ### Vertebrae Label IDs
 
 | Vertebra | TotalSegmentator ID |
 |----------|---------------------|
-| C1 | 26 |
-| C2 | 27 |
-| C3 | 28 |
-| C4 | 29 |
-| C5 | 30 |
-| C6 | 31 |
-| C7 | 32 |
+| C1 | 1 |
+| C2 | 2 |
+| C3 | 3 |
+| C4 | 4 |
+| C5 | 5 |
+| C6 | 6 |
+| C7 | 7 |
 
 ### Postprocessing
 
@@ -207,22 +227,26 @@ Detect and localize fractures using annotation data or intensity analysis.
 ```python
 from src.fracture_detection import FractureDetector
 
-detector = FractureDetector()
-detector.load_annotations("/path/to/train.csv")
+detector = FractureDetector(
+    method="annotation",
+    annotations_path="/path/to/train.csv"
+)
 
-result = detector.detect_from_annotations("study_id_12345")
+result = detector.detect(study_id="study_id_12345")
 
-print(f"Fracture: {result.has_fracture}")
-print(f"Affected: {result.affected_vertebrae}")
-print(f"Confidences: {result.vertebra_confidences}")
+print(f"Fractured: {result.get_fractured_vertebrae()}")
+print(f"Probabilities: {result.vertebra_probabilities}")
+print(f"Highest risk: {result.get_highest_risk_vertebra()}")
 ```
 
 ### Intensity-Based Detection
 
 ```python
-result = detector.detect_from_intensity(
-    volume,
-    vertebrae_masks  # Dict of binary masks
+detector = FractureDetector(method="intensity")
+
+result = detector.detect(
+    ct_volume=volume,
+    segmentation_masks=vertebrae_masks  # Dict of binary masks
 )
 ```
 
@@ -248,13 +272,18 @@ heatmap = localizer.generate_heatmap(
 ```python
 @dataclass
 class FractureResult:
-    has_fracture: bool              # Any fracture present
-    affected_vertebrae: List[str]   # e.g., ['C4', 'C5']
-    vertebra_confidences: Dict      # {'C4': 0.85, 'C5': 0.72}
-    overall_confidence: float       # Max confidence
-    study_id: str
-    detection_method: str
-    metadata: Dict
+    vertebra_probabilities: Dict[str, float]   # {'C4': 0.85, 'C5': 0.72}
+    patient_probability: float                 # Overall patient-level probability
+    fracture_locations: Dict[str, np.ndarray]  # Optional spatial locations
+    severity: Dict[str, FractureSeverity]      # Per-vertebra severity
+    confidence: Dict[str, float]               # Per-vertebra confidence
+    metadata: Dict                             # Additional info
+
+    # Key methods:
+    # get_fractured_vertebrae(threshold=0.5) → List[str]
+    # get_highest_risk_vertebra() → Tuple[str, float]
+    # to_dict() → Dict
+    # save(output_path) → None
 ```
 
 ---
@@ -603,11 +632,14 @@ viewer.create_comparison_view(
 
 | Dataclass | Fields |
 |-----------|--------|
+| `NIfTIInfo` | filepath, shape, voxel_spacing, orientation, dtype, affine |
+| `CTWindow` | window_width, window_level, name, min_hu, max_hu |
+| `SegmentationResult` | combined_mask, vertebrae_masks, vertebrae_labels, affine, spacing |
+| `FractureResult` | vertebra_probabilities, patient_probability, fracture_locations, severity, confidence |
 | `MeshData` | vertices, faces, normals, colors |
 | `PointCloud` | positions, normals, colors, features, labels |
 | `GaussianParameters` | positions, scales, rotations, opacities, sh_coeffs |
 | `CameraParameters` | position, target, up, fov, width, height, view_matrix, proj_matrix |
-| `FractureResult` | has_fracture, affected_vertebrae, vertebra_confidences |
 | `TrainingConfig` | All training hyperparameters |
 
 ---

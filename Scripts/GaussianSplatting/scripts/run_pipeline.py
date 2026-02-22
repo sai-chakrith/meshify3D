@@ -14,8 +14,10 @@ import sys
 import time
 import json
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent))
+import numpy as np
+
+# Add GaussianSplatting root to path so src/ is importable
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 def main():
@@ -51,7 +53,7 @@ def main():
         type=str,
         nargs="+",
         default=[],
-        choices=["convert", "preprocess", "segment", "fracture", "mesh", "gsplat", "visualize"],
+        choices=["convert", "preprocess", "segment", "fracture", "mesh", "gsplat", "nerf", "visualize"],
         help="Steps to skip"
     )
     parser.add_argument(
@@ -59,14 +61,34 @@ def main():
         type=str,
         nargs="+",
         default=None,
-        choices=["convert", "preprocess", "segment", "fracture", "mesh", "gsplat", "visualize"],
+        choices=["convert", "preprocess", "segment", "fracture", "mesh", "gsplat", "nerf", "visualize"],
         help="Only run these steps"
+    )
+    parser.add_argument(
+        "--method",
+        type=str,
+        default="gsplat",
+        choices=["gsplat", "nerf", "both"],
+        help="3D representation method: gsplat (Gaussian Splatting), nerf (OpenNeRF/Nerfacto), or both"
+    )
+    parser.add_argument(
+        "--nerf-method",
+        type=str,
+        default="nerfacto",
+        choices=["nerfacto", "opennerf"],
+        help="NeRF variant when --method is nerf or both"
     )
     parser.add_argument(
         "--num-gsplat-iterations",
         type=int,
         default=30000,
         help="Gaussian splatting training iterations"
+    )
+    parser.add_argument(
+        "--num-nerf-iterations",
+        type=int,
+        default=30000,
+        help="NeRF training iterations"
     )
     parser.add_argument(
         "--device",
@@ -88,7 +110,17 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     
     # Determine which steps to run
-    all_steps = ["convert", "preprocess", "segment", "fracture", "mesh", "gsplat", "visualize"]
+    all_steps = ["convert", "preprocess", "segment", "fracture", "mesh", "gsplat", "nerf", "visualize"]
+
+    # Auto-adjust steps based on --method
+    if args.method == "nerf" and args.only_steps is None:
+        # Replace gsplat with nerf
+        if "gsplat" not in args.skip_steps:
+            args.skip_steps.append("gsplat")
+    elif args.method == "gsplat" and args.only_steps is None:
+        if "nerf" not in args.skip_steps:
+            args.skip_steps.append("nerf")
+    # method == "both" keeps both steps active
     
     if args.only_steps:
         steps = args.only_steps
@@ -114,6 +146,7 @@ def main():
     fracture_dir = output_dir / "fractures"
     mesh_dir = output_dir / "meshes"
     gsplat_dir = output_dir / "gsplat"
+    nerf_dir = output_dir / "nerf"
     viz_dir = output_dir / "visualization"
     
     # Track file paths through pipeline
@@ -134,8 +167,12 @@ def main():
                 
                 from src.preprocessing import DICOMToNIfTIConverter
                 
-                converter = DICOMToNIfTIConverter(output_dir=nifti_dir)
-                volume_path = converter.convert_directory(input_path)
+                converter = DICOMToNIfTIConverter()
+                nifti_info = converter.convert(
+                    dicom_dir=input_path,
+                    output_path=nifti_dir / "volume.nii.gz"
+                )
+                volume_path = nifti_info.filepath
                 
                 print(f"Converted to: {volume_path}")
             
@@ -159,24 +196,25 @@ def main():
             processed_path = processed_dir / "preprocessed.nii.gz"
             
             import nibabel as nib
-            from src.preprocessing import HUWindowing, HUWindowPreset, VolumeResampler, IntensityNormalizer
+            from src.preprocessing import HUWindowing, VolumeResampler, IntensityNormalizer
             
             print("Loading volume...")
             nii = nib.load(str(volume_path))
             volume = nii.get_fdata()
             affine = nii.affine
+            spacing = tuple(abs(affine[i, i]) for i in range(3))
             
             print("Applying bone windowing...")
-            windowing = HUWindowing()
-            volume = windowing.apply_preset(volume, HUWindowPreset.BONE)
+            windowing = HUWindowing(window="bone")
+            volume = windowing.apply(volume)
             
             print("Resampling to 1mm isotropic...")
             resampler = VolumeResampler(target_spacing=(1.0, 1.0, 1.0))
-            volume, affine = resampler.resample(volume, affine)
+            volume, _, affine = resampler.resample(volume, spacing, affine)
             
             print("Normalizing intensity...")
             normalizer = IntensityNormalizer(method="minmax")
-            volume = normalizer.normalize(volume)
+            volume = normalizer.fit_transform(volume)
             
             print("Saving preprocessed volume...")
             nii_out = nib.Nifti1Image(volume.astype(np.float32), affine)
@@ -207,12 +245,15 @@ def main():
             
             print("Running TotalSegmentator...")
             segmentor = VertebraeSegmentor(device=args.device)
-            seg_results = segmentor.segment_file(volume_path, seg_dir)
+            seg_result = segmentor.segment(
+                input_path=volume_path,
+                output_dir=seg_dir
+            )
             
-            print(f"Segmented: {list(seg_results['vertebrae'].keys())}")
+            print(f"Segmented: {list(seg_result.vertebrae_masks.keys())}")
             
             results['segment'] = {
-                'vertebrae': list(seg_results['vertebrae'].keys()),
+                'vertebrae': list(seg_result.vertebrae_masks.keys()),
                 'output_dir': str(seg_dir)
             }
         
@@ -226,32 +267,27 @@ def main():
             
             from src.fracture_detection import FractureDetector
             
-            detector = FractureDetector()
-            
             if args.annotations is not None:
-                detector.load_annotations(args.annotations)
+                detector = FractureDetector(
+                    method="annotation",
+                    annotations_path=args.annotations
+                )
                 
                 study_id = args.study_id or input_path.stem.split('_')[0]
-                fracture_result = detector.detect_from_annotations(study_id)
+                fracture_result = detector.detect(study_id=study_id)
                 
-                print(f"Fracture detected: {fracture_result.has_fracture}")
-                if fracture_result.has_fracture:
-                    print(f"Affected: {fracture_result.affected_vertebrae}")
+                fractured = fracture_result.get_fractured_vertebrae()
+                print(f"Fracture detected: {fracture_result.patient_probability > 0.5}")
+                if fractured:
+                    print(f"Affected: {fractured}")
                 
                 # Save results
                 with open(fracture_dir / "fracture_results.json", 'w') as f:
-                    json.dump({
-                        'annotation': {
-                            'has_fracture': fracture_result.has_fracture,
-                            'affected_vertebrae': fracture_result.affected_vertebrae,
-                            'vertebra_confidences': fracture_result.vertebra_confidences,
-                            'overall_confidence': fracture_result.overall_confidence,
-                        }
-                    }, f, indent=2)
+                    json.dump(fracture_result.to_dict(), f, indent=2)
                 
                 results['fracture'] = {
-                    'has_fracture': fracture_result.has_fracture,
-                    'affected': fracture_result.affected_vertebrae
+                    'has_fracture': fracture_result.patient_probability > 0.5,
+                    'affected': fractured
                 }
             else:
                 print("No annotations provided, skipping annotation-based detection")
@@ -368,6 +404,71 @@ def main():
                 'output_dir': str(gsplat_dir)
             }
         
+        # Step 6b: Train NeRF (OpenNeRF / Nerfacto via nerfstudio)
+        if "nerf" in steps:
+            print("\n" + "=" * 70)
+            print(f"Step 6b: NeRF Training ({args.nerf_method})")
+            print("=" * 70)
+            
+            nerf_dir.mkdir(parents=True, exist_ok=True)
+            
+            import trimesh
+            from src.gaussian_splatting import ViewGenerator
+            from src.nerf import NerfDatasetAdapter, OpenNerfTrainer, NerfTrainingConfig
+            
+            # Load mesh
+            mesh_path = mesh_dir / "cervical_spine.ply"
+            if not mesh_path.exists():
+                mesh_files = list(mesh_dir.glob("*.ply"))
+                if mesh_files:
+                    mesh_path = mesh_files[0]
+            
+            print(f"Loading mesh from {mesh_path}...")
+            mesh = trimesh.load(str(mesh_path))
+            
+            center = mesh.centroid
+            radius = np.linalg.norm(mesh.extents) * 0.8
+            
+            # Reuse GSplat views if they exist, otherwise generate new ones
+            gsplat_views = gsplat_dir / "views"
+            if gsplat_views.exists() and (gsplat_views / "transforms.json").exists():
+                print("Reusing views from GSplat step...")
+                adapter = NerfDatasetAdapter(nerf_dir / "dataset")
+                transforms_path = adapter.from_existing_transforms(
+                    gsplat_views / "transforms.json",
+                    gsplat_views / "images",
+                )
+            else:
+                print("Generating training views for NeRF...")
+                generator = ViewGenerator(num_views=100)
+                cameras = generator.generate_cameras_orbit(center, radius)
+                
+                views_dir = nerf_dir / "views" / "images"
+                images = generator.render_views(mesh, cameras, output_dir=views_dir)
+                
+                adapter = NerfDatasetAdapter(nerf_dir / "dataset")
+                transforms_path = adapter.from_pipeline_cameras(cameras, images)
+            
+            adapter.add_train_val_split(val_ratio=0.1)
+            
+            # Train
+            print(f"Training {args.nerf_method} for {args.num_nerf_iterations} iterations...")
+            nerf_config = NerfTrainingConfig(
+                method=args.nerf_method,
+                max_num_iterations=args.num_nerf_iterations,
+                device=args.device,
+            )
+            nerf_trainer = OpenNerfTrainer(nerf_config, nerf_dir / "model")
+            nerf_trainer.setup_from_transforms(transforms_path)
+            nerf_results = nerf_trainer.train()
+            
+            results['nerf'] = {
+                'method': args.nerf_method,
+                'final_step': nerf_results.get('final_step', 0),
+                'total_time': nerf_results.get('total_time', 0),
+                'output_dir': str(nerf_dir),
+            }
+        
         # Step 7: Visualize
         if "visualize" in steps:
             print("\n" + "=" * 70)
@@ -420,5 +521,4 @@ def main():
 
 
 if __name__ == "__main__":
-    import numpy as np
     main()

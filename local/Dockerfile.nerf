@@ -1,0 +1,80 @@
+# ============================================================
+# Dockerfile.nerf — GPU NeRF container for RTX 4060 8GB
+# CUDA 12.1, nerfstudio, meshify3D nerf module
+# ============================================================
+FROM nvidia/cuda:12.1.1-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TORCH_CUDA_ARCH_LIST="8.9" \
+    CUDA_HOME=/usr/local/cuda \
+    MAX_JOBS=4
+
+# System dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3.10 \
+        python3.10-dev \
+        python3.10-venv \
+        python3-pip \
+        git \
+        curl \
+        wget \
+        build-essential \
+        cmake \
+        ninja-build \
+        libgl1-mesa-glx \
+        libglib2.0-0 \
+        libgomp1 \
+        libegl1-mesa-dev \
+        libgles2-mesa-dev \
+        pkg-config \
+        libglvnd0 \
+        libglvnd-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Make python3.10 the default
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.10 1 && \
+    update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.10 1
+
+# Upgrade pip
+RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel
+
+WORKDIR /app
+
+# ─── Install PyTorch (CUDA 12.1) ───
+RUN pip install --no-cache-dir \
+    torch==2.2.0 \
+    torchvision==0.17.0 \
+    --index-url https://download.pytorch.org/whl/cu121
+
+# ─── Install nerfstudio ───
+RUN pip install --no-cache-dir nerfstudio==1.1.0
+
+# ─── Install remaining deps ───
+COPY nerf/requirements.txt /tmp/nerf-requirements.txt
+RUN grep -v "^torch" /tmp/nerf-requirements.txt | \
+    grep -v "^nerfstudio" | \
+    grep -v "^#" | \
+    grep -v "^$" > /tmp/filtered-reqs.txt && \
+    pip install --no-cache-dir -r /tmp/filtered-reqs.txt || true
+
+# ─── Copy nerf module ───
+COPY nerf/ /app/nerf/
+
+# ─── Copy GSplat source (for pipeline integration) ───
+COPY Scripts/GaussianSplatting/ /app/gsplat/
+
+# Data directory (mounted as volume)
+RUN mkdir -p /data
+
+ENV PYTHONPATH=/app
+
+EXPOSE 8765
+
+# Default: start inference server
+CMD ["python", "-m", "nerf", "serve", "--port", "8765"]
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD curl -f http://localhost:8765/health || exit 1

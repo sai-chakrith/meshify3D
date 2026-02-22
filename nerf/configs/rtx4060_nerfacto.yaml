@@ -1,0 +1,72 @@
+# ============================================================
+# Nerfacto config optimized for RTX 4060 8GB VRAM
+# Peak VRAM usage: ~5.5GB (leaves headroom for OS/display)
+# ============================================================
+
+method: nerfacto
+
+hardware:
+  gpu_id: 0
+  mixed_precision: true
+  max_vram_gb: 7.5
+  num_workers: 4
+  persistent_workers: true
+
+data:
+  parser: "nerfstudio"
+  downscale_factor: 2
+  train_split_fraction: 0.9
+  auto_orient: true
+  center_method: "poses"
+  scene_scale: 1.0
+
+model:
+  num_levels: 16
+  max_resolution: 2048
+  log2_hashmap_size: 19
+  features_per_level: 2
+  num_proposal_iterations: 2
+  num_proposal_samples: [256, 96]
+  num_nerf_samples: 48
+  hidden_dim: 64
+  hidden_dim_color: 64
+  hidden_dim_transient: 64
+  appearance_embed_dim: 32
+  use_appearance_embedding: true
+  background_color: "black"
+  distortion_loss_mult: 0.002
+  interlevel_loss_mult: 1.0
+  near_plane: 0.05
+  far_plane: 1000.0
+  collider_type: "near_far"
+
+training:
+  max_iterations: 30000
+  batch_size: 4096
+  eval_interval: 2500
+  save_interval: 5000
+  log_interval: 100
+  lr_init: 1.0e-2
+  lr_final: 1.0e-4
+  lr_decay_steps: 30000
+  warmup_steps: 500
+  max_grad_norm: 1.0
+  scheduler: "exponential_decay"
+
+rendering:
+  eval_num_rays_per_chunk: 8192
+  render_resolution: [512, 512]
+  target_fps: 30
+
+export:
+  pointcloud:
+    num_points: 1000000
+    remove_outliers: true
+    std_ratio: 2.0
+  mesh:
+    method: "marching_cubes"
+    resolution: 256
+    threshold: 0.5
+    simplify_faces: 500000
+  splat:
+    num_gaussians: 500000

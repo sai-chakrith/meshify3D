@@ -1,0 +1,17 @@
+# Docker ignore patterns for build context
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.pytest_cache
+node_modules
+*.zip
+*.tar.gz
+data/
+local/
+Output_AWS_Client_H100/
+Sample/

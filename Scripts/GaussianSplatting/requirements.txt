@@ -52,6 +52,13 @@ plyfile>=0.8.1              # PLY file format support
 einops>=0.6.0               # Tensor operations
 
 # ====================
+# NeRF (nerfstudio / OpenNeRF)
+# ====================
+nerfstudio>=1.1.0            # NeRF training framework (Nerfacto, OpenNeRF)
+# clip @ git+https://github.com/openai/CLIP.git  # Required for OpenNeRF text queries (optional)
+# open-clip-torch>=2.20.0   # Alternative CLIP implementation (optional)
+
+# ====================
 # Visualization
 # ====================
 matplotlib>=3.5.0           # 2D plotting

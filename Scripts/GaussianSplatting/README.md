@@ -1,18 +1,20 @@
-# Cervical Spine CT to Gaussian Splatting Pipeline
+# Cervical Spine CT to 3D Reconstruction Pipeline
 
 <p align="center">
-  <b>End-to-end pipeline for cervical spine CT visualization using 3D Gaussian Splatting</b>
+  <b>End-to-end pipeline for cervical spine CT visualization using Gaussian Splatting & NeRF</b>
 </p>
 
 ## 🎯 Overview
 
-This pipeline processes cervical spine CT scans from the **RSNA 2022 Cervical Spine Fracture Detection** dataset and generates high-quality 3D Gaussian Splatting visualizations. The pipeline includes:
+This pipeline processes cervical spine CT scans from the **RSNA 2022 Cervical Spine Fracture Detection** dataset and generates high-quality 3D reconstructions using **Gaussian Splatting** and/or **NeRF** (via nerfstudio). The pipeline includes:
 
 - **DICOM preprocessing** with HU windowing and intensity normalization
 - **Vertebrae segmentation** using TotalSegmentator (C1-C7)
 - **Fracture detection** using annotation data and intensity analysis
 - **Mesh generation** via Marching Cubes with adaptive smoothing
 - **3D Gaussian Splatting** for photorealistic rendering
+- **NeRF (Nerfacto / OpenNeRF)** for neural radiance field rendering with optional semantic features
+- **VLM chatbot** (Gemini Vision) for multimodal scan analysis
 - **Interactive visualization** with multi-modal display
 
 ## 🚀 Quick Start
@@ -41,12 +43,24 @@ pip install -e .
 ### Basic Usage
 
 ```bash
-# Run full pipeline
+# Run full pipeline (Gaussian Splatting only — default)
 python scripts/run_pipeline.py \
     --input /path/to/dicom/study \
     --output /path/to/output \
     --annotations /path/to/train.csv \
     --device cuda
+
+# Run with NeRF backend instead
+python scripts/run_pipeline.py \
+    --input /path/to/dicom/study \
+    --output /path/to/output \
+    --method nerf --nerf-method opennerf
+
+# Run both backends
+python scripts/run_pipeline.py \
+    --input /path/to/dicom/study \
+    --output /path/to/output \
+    --method both
 
 # Or run individual steps
 python scripts/01_convert_dicom.py --input /path/to/dicom --output ./nifti
@@ -55,6 +69,7 @@ python scripts/03_segment_vertebrae.py --input ./processed/preprocessed.nii.gz -
 python scripts/04_detect_fractures.py --input ./segmentation --annotations train.csv --output ./fractures
 python scripts/05_generate_mesh.py --input ./segmentation --output ./meshes --fractures ./fractures/fracture_results.json
 python scripts/06_train_gaussians.py --mesh ./meshes/cervical_spine.ply --output ./gsplat
+python scripts/06b_train_nerf.py --mesh ./meshes/cervical_spine.ply --output ./nerf --method opennerf
 python scripts/07_visualize_results.py --mesh ./meshes --gaussians ./gsplat/final_gaussians.ply --output ./visualization
 ```
 
@@ -74,7 +89,8 @@ GaussianSplatting/
 │   ├── fracture_detection/     # Fracture detection/localization
 │   ├── mesh_generation/        # Marching cubes, mesh processing
 │   ├── point_cloud/            # Point cloud generation
-│   ├── gaussian_splatting/     # View generation, training
+│   ├── gaussian_splatting/     # View generation, GSplat training
+│   ├── nerf/                   # Nerfacto / OpenNeRF backend
 │   └── visualization/          # Volume, mesh, splat viewers
 ├── scripts/                    # Pipeline execution scripts
 │   ├── 01_convert_dicom.py
@@ -83,10 +99,18 @@ GaussianSplatting/
 │   ├── 04_detect_fractures.py
 │   ├── 05_generate_mesh.py
 │   ├── 06_train_gaussians.py
+│   ├── 06b_train_nerf.py       # NeRF training script
 │   ├── 07_visualize_results.py
 │   └── run_pipeline.py         # Full pipeline runner
 ├── docs/                       # Documentation
-│   └── PIPELINE.md             # Detailed pipeline docs
+│   ├── README.md               # Docs index
+│   ├── PIPELINE.md             # Detailed pipeline docs
+│   ├── NERF_INTEGRATION.md     # NeRF backend guide
+│   ├── API_REFERENCE.md        # Class/function reference
+│   ├── ARCHITECTURE.md         # System architecture
+│   ├── CONFIGURATION.md        # YAML config reference
+│   ├── DEPLOYMENT.md           # Deployment guide
+│   └── CONTRIBUTING.md         # Contribution guidelines
 ├── requirements.txt
 ├── setup.py
 └── environment.yml
@@ -152,6 +176,13 @@ Uses TotalSegmentator to segment C1-C7 vertebrae with high accuracy.
 - 30k iteration training with densification
 - PLY export for visualization
 
+### 6b. NeRF (Alternative)
+- Nerfstudio-based training (Nerfacto or OpenNeRF)
+- Reuses synthetic views from step 6 when available
+- OpenNeRF adds CLIP/DINO semantic features for text-based querying
+- Supports point cloud and mesh export
+- Select with `--method nerf` or `--method both`
+
 ### 7. Visualization
 - Multi-slice volume viewer
 - 3D mesh rendering with fracture highlighting
@@ -167,17 +198,24 @@ Uses TotalSegmentator to segment C1-C7 vertebrae with high accuracy.
 | Mesh Generation | ~10s | ~30s |
 | View Generation | ~2m | ~5m |
 | GSplat Training | ~20m | N/A |
-| **Total** | **~25m** | **~17m** |
+| NeRF Training | ~25m | N/A |
+| **Total (GSplat)** | **~25m** | **~17m** |
+| **Total (both)** | **~50m** | **N/A** |
 
 ## 🔗 Dependencies
 
 ### Core Libraries
 - `torch>=2.0` - Deep learning
 - `gsplat>=1.0` - Gaussian Splatting
+- `nerfstudio>=1.1` - NeRF training (Nerfacto, OpenNeRF)
 - `TotalSegmentator` - Medical segmentation
 - `nibabel`, `pydicom` - Medical imaging
 - `trimesh`, `open3d` - Mesh processing
 - `pyvista` - 3D visualization
+- `google-generativeai` - Gemini VLM chatbot
+- `thefuzz`, `python-Levenshtein` - RAG fuzzy matching
+- `Pillow` - Image processing
+- `PyYAML` - Configuration loading
 
 ### Medical Imaging
 - SimpleITK for resampling
@@ -191,10 +229,26 @@ MIT License - See LICENSE file for details.
 ## 📚 References
 
 - [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/)
+- [nerfstudio](https://docs.nerf.studio/) — Nerfacto & OpenNeRF
+- [OpenNeRF](https://opennerf.github.io/) — 3D semantic features via NeRF
 - [TotalSegmentator](https://github.com/wasserth/TotalSegmentator)
 - [RSNA 2022 Cervical Spine Fracture Detection](https://www.kaggle.com/competitions/rsna-2022-cervical-spine-fracture-detection)
 - [gsplat Library](https://docs.gsplat.studio/)
 
 ## 🤝 Contributing
 
-Contributions welcome! Please read the contributing guidelines before submitting PRs.
+Contributions welcome! See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for code style, branch strategy, and PR guidelines.
+
+## 📖 Documentation
+
+Full docs live in [docs/](docs/README.md):
+
+| Document | Description |
+|----------|-------------|
+| [Pipeline](docs/PIPELINE.md) | Stage-by-stage walkthrough |
+| [NeRF Integration](docs/NERF_INTEGRATION.md) | NeRF backend guide |
+| [API Reference](docs/API_REFERENCE.md) | Class & function signatures |
+| [Architecture](docs/ARCHITECTURE.md) | System design & data flow |
+| [Configuration](docs/CONFIGURATION.md) | All YAML options |
+| [Deployment](docs/DEPLOYMENT.md) | Azure, Docker, GPU cluster |
+| [Contributing](docs/CONTRIBUTING.md) | How to contribute |

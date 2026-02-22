@@ -1,0 +1,83 @@
+# ============================================================
+# OpenNeRF config optimized for RTX 4060 8GB VRAM
+# Adds CLIP/DINO feature fields on top of Nerfacto
+# Peak VRAM usage: ~7.2GB (tight — disable feature_field if OOM)
+# ============================================================
+
+method: opennerf
+
+hardware:
+  gpu_id: 0
+  mixed_precision: true
+  max_vram_gb: 7.5
+  num_workers: 2
+  persistent_workers: true
+
+data:
+  parser: "nerfstudio"
+  downscale_factor: 4
+  train_split_fraction: 0.9
+  auto_orient: true
+  center_method: "poses"
+  scene_scale: 1.0
+
+model:
+  num_levels: 16
+  max_resolution: 1024
+  log2_hashmap_size: 18
+  features_per_level: 2
+  num_proposal_iterations: 2
+  num_proposal_samples: [192, 64]
+  num_nerf_samples: 32
+  hidden_dim: 64
+  hidden_dim_color: 64
+  appearance_embed_dim: 16
+  use_appearance_embedding: true
+  background_color: "black"
+
+feature_field:
+  enabled: true
+  clip_model: "ViT-B/16"
+  feature_dim: 512
+  num_levels: 8
+  max_resolution: 512
+  log2_hashmap_size: 17
+  features_per_level: 4
+  hidden_dim: 128
+  num_layers: 3
+  feature_loss_mult: 0.1
+  relevancy:
+    positives: ["fracture", "vertebra", "bone", "cervical spine"]
+    negatives: ["background", "air", "soft tissue"]
+    temperature: 0.1
+
+training:
+  max_iterations: 20000
+  batch_size: 2048
+  eval_interval: 2500
+  save_interval: 5000
+  log_interval: 100
+  lr_init: 1.0e-2
+  lr_final: 1.0e-4
+  lr_decay_steps: 20000
+  warmup_steps: 500
+  max_grad_norm: 1.0
+  scheduler: "exponential_decay"
+  feature_lr_init: 1.0e-3
+  feature_lr_final: 1.0e-5
+
+rendering:
+  eval_num_rays_per_chunk: 4096
+  render_resolution: [384, 384]
+  target_fps: 15
+
+export:
+  pointcloud:
+    num_points: 500000
+    include_features: true
+    remove_outliers: true
+  mesh:
+    method: "marching_cubes"
+    resolution: 192
+    threshold: 0.5
+    simplify_faces: 300000

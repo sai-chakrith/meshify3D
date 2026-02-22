@@ -66,6 +66,7 @@ setup(
             "gsplat-segment=scripts.run_segmentation:main",
             "gsplat-mesh=scripts.run_mesh_generation:main",
             "gsplat-train=scripts.run_gaussian_splatting:main",
+            "nerf-train=scripts.06b_train_nerf:main",
             "gsplat-visualize=scripts.run_visualization:main",
         ],
     },

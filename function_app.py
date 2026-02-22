@@ -1,10 +1,15 @@
 import azure.functions as func
 import json
 import os
+import sys
 import base64
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
+
+# Add LLM module to path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "Scripts", "LLM", "medical_llm"))
 
 
 @app.route(route="", methods=["GET"])
@@ -48,7 +53,7 @@ def upload_image(req: func.HttpRequest) -> func.HttpResponse:
                 body = req.get_json()
                 image_data = body.get('image')
                 filename = body.get('filename', 'uploaded_image.jpg')
-            except:
+            except (ValueError, KeyError):
                 return func.HttpResponse(
                     json.dumps({"error": "No image provided"}),
                     mimetype="application/json",
@@ -67,9 +72,9 @@ def upload_image(req: func.HttpRequest) -> func.HttpResponse:
             "status": "success",
             "message": "Image uploaded successfully",
             "filename": filename,
-            "job_id": f"mesh_{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
+            "job_id": f"mesh_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}",
             "estimated_time": "30 seconds",
-            "timestamp": datetime.utcnow().isoformat() + "Z"
+            "timestamp": datetime.now(timezone.utc).isoformat() + "Z"
         }
         
         return func.HttpResponse(
@@ -117,7 +122,7 @@ def generate_mesh(req: func.HttpRequest) -> func.HttpResponse:
                 "download_url": f"/api/download/{job_id}"
             },
             "processing_time": "28.5 seconds",
-            "timestamp": datetime.utcnow().isoformat() + "Z"
+            "timestamp": datetime.now(timezone.utc).isoformat() + "Z"
         }
         
         return func.HttpResponse(
@@ -158,7 +163,7 @@ def meshify_main(req: func.HttpRequest) -> func.HttpResponse:
             "Digital Art",
             "3D Printing"
         ],
-        "timestamp": datetime.utcnow().isoformat() + "Z"
+        "timestamp": datetime.now(timezone.utc).isoformat() + "Z"
     }
     
     return func.HttpResponse(
@@ -177,7 +182,7 @@ def health_check(req: func.HttpRequest) -> func.HttpResponse:
     health_data = {
         "status": "healthy",
         "service": "Meshify3D",
-        "timestamp": datetime.utcnow().isoformat() + "Z"
+        "timestamp": datetime.now(timezone.utc).isoformat() + "Z"
     }
     
     return func.HttpResponse(
@@ -211,7 +216,7 @@ def get_info(req: func.HttpRequest) -> func.HttpResponse:
         },
         "documentation": "https://github.com/Byte-Bonded/meshify3D",
         "contact": "For support, please visit our GitHub repository",
-        "timestamp": datetime.utcnow().isoformat() + "Z"
+        "timestamp": datetime.now(timezone.utc).isoformat() + "Z"
     }
     
     return func.HttpResponse(
@@ -219,3 +224,187 @@ def get_info(req: func.HttpRequest) -> func.HttpResponse:
         mimetype="application/json",
         status_code=200
     )
+
+
+@app.route(route="chat", methods=["POST"])
+def chat_endpoint(req: func.HttpRequest) -> func.HttpResponse:
+    """
+    Multimodal chat endpoint for medical scan analysis.
+
+    Accepts JSON body:
+    {
+        "message": "What fractures do you see?",
+        "images": [                             // optional
+            {"data": "<base64>", "mime_type": "image/png"}
+        ],
+        "pipeline_output_dir": "/path/to/output", // optional
+        "session_id": "abc123"                    // optional, for multi-turn
+    }
+
+    Returns:
+    {
+        "response": "Based on the scan data...",
+        "session_id": "abc123",
+        "context_loaded": true,
+        "images_processed": 2
+    }
+    """
+    try:
+        body = req.get_json()
+    except ValueError:
+        return func.HttpResponse(
+            json.dumps({"error": "Request body must be valid JSON"}),
+            mimetype="application/json",
+            status_code=400,
+        )
+
+    message = body.get("message", "").strip()
+    if not message:
+        return func.HttpResponse(
+            json.dumps({"error": "message field is required"}),
+            mimetype="application/json",
+            status_code=400,
+        )
+
+    images_b64 = body.get("images", [])
+    pipeline_dir = body.get("pipeline_output_dir")
+    session_id = body.get("session_id")
+
+    try:
+        # ---- Build structured context from pipeline outputs ----
+        context = ""
+        if pipeline_dir and os.path.isdir(pipeline_dir):
+            from rag.pipeline_context import load_patient_context
+            context = load_patient_context(pipeline_dir, include_model_info=True)
+
+        # ---- Choose provider: vision (if images) or text-only ----
+        gemini_key = os.environ.get("GEMINI_API_KEY")
+
+        if gemini_key:
+            if images_b64:
+                from llm.gemini_vision import GeminiVisionProvider
+                provider = GeminiVisionProvider()
+                answer = provider.ask_with_base64_images(message, images_b64, context)
+            else:
+                from llm.gemini_vision import GeminiVisionProvider
+                provider = GeminiVisionProvider()
+                answer = provider.ask(message, context)
+        else:
+            # Fallback: return context + a note that no LLM key is configured
+            answer = (
+                "LLM provider is not configured (set GEMINI_API_KEY). "
+                "Here is the pipeline context:\n\n" + (context or "No pipeline data available.")
+            )
+
+        response_data = {
+            "response": answer,
+            "session_id": session_id or f"session_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}",
+            "context_loaded": bool(context),
+            "images_processed": len(images_b64),
+            "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
+        }
+
+        return func.HttpResponse(
+            json.dumps(response_data, indent=2),
+            mimetype="application/json",
+            status_code=200,
+        )
+
+    except Exception as e:
+        return func.HttpResponse(
+            json.dumps({"error": str(e)}),
+            mimetype="application/json",
+            status_code=500,
+        )
+
+
+@app.route(route="chat/render", methods=["POST"])
+def chat_render_endpoint(req: func.HttpRequest) -> func.HttpResponse:
+    """
+    Render mesh views and analyze with VLM in one call.
+
+    Accepts JSON body:
+    {
+        "message": "Describe the C5 vertebra mesh",
+        "mesh_path": "/path/to/mesh.ply",
+        "volume_path": "/path/to/volume.nii.gz",  // optional
+        "views": ["anterior", "lateral_right", "isometric"],
+        "pipeline_output_dir": "/path/to/output"
+    }
+    """
+    try:
+        body = req.get_json()
+    except ValueError:
+        return func.HttpResponse(
+            json.dumps({"error": "Request body must be valid JSON"}),
+            mimetype="application/json",
+            status_code=400,
+        )
+
+    message = body.get("message", "").strip()
+    mesh_path = body.get("mesh_path")
+    volume_path = body.get("volume_path")
+    views = body.get("views", ["anterior", "lateral_right", "isometric"])
+    pipeline_dir = body.get("pipeline_output_dir")
+
+    if not message:
+        return func.HttpResponse(
+            json.dumps({"error": "message field is required"}),
+            mimetype="application/json",
+            status_code=400,
+        )
+
+    try:
+        from rag.mesh_renderer import MeshSnapshotRenderer
+        from rag.pipeline_context import load_patient_context
+
+        renderer = MeshSnapshotRenderer()
+        all_images_b64 = []
+
+        # Render mesh views
+        if mesh_path and os.path.exists(mesh_path):
+            mesh_images = renderer.render_mesh_to_base64(mesh_path, views)
+            all_images_b64.extend(mesh_images)
+
+        # Render CT slices
+        if volume_path and os.path.exists(volume_path):
+            ct_images = renderer.render_ct_slices_to_base64(volume_path, num_slices=3)
+            all_images_b64.extend(ct_images)
+
+        # Load pipeline context
+        context = ""
+        if pipeline_dir and os.path.isdir(pipeline_dir):
+            context = load_patient_context(pipeline_dir)
+
+        # Call VLM
+        gemini_key = os.environ.get("GEMINI_API_KEY")
+        if not gemini_key:
+            return func.HttpResponse(
+                json.dumps({"error": "GEMINI_API_KEY not configured"}),
+                mimetype="application/json",
+                status_code=500,
+            )
+
+        from llm.gemini_vision import GeminiVisionProvider
+        provider = GeminiVisionProvider()
+        answer = provider.ask_with_base64_images(message, all_images_b64, context)
+
+        response_data = {
+            "response": answer,
+            "views_rendered": [img["view_name"] for img in all_images_b64],
+            "context_loaded": bool(context),
+            "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
+        }
+
+        return func.HttpResponse(
+            json.dumps(response_data, indent=2),
+            mimetype="application/json",
+            status_code=200,
+        )
+
+    except Exception as e:
+        return func.HttpResponse(
+            json.dumps({"error": str(e)}),
+            mimetype="application/json",
+            status_code=500,
+        )

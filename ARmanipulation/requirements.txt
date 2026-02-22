@@ -1,0 +1,23 @@
+# AR 3D Manipulator — Python dependencies
+# Install with: pip install -r requirements.txt
+
+# Computer vision & camera
+opencv-python>=4.9.0
+
+# Hand tracking
+mediapipe>=0.10.9
+
+# 3D mesh loading & processing
+trimesh>=4.1.0
+
+# Offscreen OpenGL rendering (primary backend)
+# On Windows: also needs a display driver that exposes OpenGL 3.3+
+pyrender>=0.1.45
+
+# Math
+numpy>=1.26.0
+
+# Optional but recommended for loading more mesh formats (GLB, etc.)
+Pillow>=10.0.0
+pyglet>=2.0.0            # pyrender's OpenGL backend
+PyOpenGL>=3.1.7
